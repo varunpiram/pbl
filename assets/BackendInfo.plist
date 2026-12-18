@@ -4,7 +4,7 @@
 <key>CFBundleExecutable</key><string>local.pbl.helper</string>
 <key>CFBundleName</key><string>pbl Blocking Service</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>8</string>
+<key>CFBundleVersion</key><string>9</string>
 <key>LSUIElement</key><true/>
 <key>NSAppBundlesUsageDescription</key><string>pbl changes selected apps' permissions to block them during focus sessions and restore access afterward.</string>
 </dict></plist>

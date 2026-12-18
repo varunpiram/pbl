@@ -1,5 +1,6 @@
 #include "dns.hpp"
 #include "hosts.hpp"
+#include "macos_website.hpp"
 #include "storage.hpp"
 #include <iostream>
 #include <stdexcept>
@@ -14,6 +15,25 @@ int main() {
             "Include apex alias");
     require(websiteHosts("192.0.2.1").size() == 1 && websiteHosts("2001:db8::1").size() == 1,
             "Numeric addresses have no aliases");
+
+    const std::string stock = R"(# anchor "productivity-blocker/*"
+scrub-anchor "com.apple/*"
+nat-anchor "com.apple/*"
+rdr-anchor "com.apple/*"
+dummynet-anchor "com.apple/*"
+anchor "com.apple/*"
+load anchor "com.apple" from "/etc/pf.anchors/com.apple")";
+    auto repaired = repairedPFConfig(stock);
+    require(repaired == stock + "\nanchor \"productivity-blocker/*\"\n" &&
+                repairedPFConfig(repaired) == repaired,
+            "Restore a missing PF anchor exactly once, ignoring comments");
+    bool refused = false;
+    try {
+        repairedPFConfig(stock + "\nblock all\n");
+    } catch (const std::runtime_error&) {
+        refused = true;
+    }
+    require(refused, "Leave custom PF rules untouched");
 
     AddressCache old{{"192.0.2.1", 400}, {"2001:db8::1", 300}};
     AddressCache fresh{{"192.0.2.2", 500}, {"192.0.2.1", 200}};

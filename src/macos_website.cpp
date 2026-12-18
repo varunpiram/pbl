@@ -4,15 +4,46 @@
 #include "storage.hpp"
 #include "process.hpp"
 #include <sstream>
+#include <sys/stat.h>
 
 namespace blocker {
 MacOSWebsite::MacOSWebsite(ResourceDefinition definition, fs::path state)
     : definition_(std::move(definition)), state_(std::move(state)) {
 }
 
+static constexpr auto pfAnchor = R"(anchor "productivity-blocker/*")";
+
+std::string repairedPFConfig(const std::string& config) {
+    std::istringstream input(config);
+    std::string line, rules;
+    while (std::getline(input, line)) {
+        line = line.substr(0, line.find('#'));
+        line.erase(0, line.find_first_not_of(" \t"));
+        line.erase(line.find_last_not_of(" \t\r") + 1);
+        if (line == pfAnchor)
+            return config;
+        if (!line.empty())
+            rules += line + "\n";
+    }
+    // Only repair the stock macOS ruleset after an OS update.
+    require(rules == R"(scrub-anchor "com.apple/*"
+nat-anchor "com.apple/*"
+rdr-anchor "com.apple/*"
+dummynet-anchor "com.apple/*"
+anchor "com.apple/*"
+load anchor "com.apple" from "/etc/pf.anchors/com.apple"
+)",
+            "Custom PF configuration: add the productivity-blocker anchor manually");
+    return config + "\n" + pfAnchor + "\n";
+}
+
 static void ensurePFEnabled() {
+    const auto hasAnchor = [](const std::string& rules) {
+        return ("\n" + rules).find(std::string("\n") + pfAnchor + " all\n") != std::string::npos;
+    };
     auto rules = run({"/sbin/pfctl", "-s", "rules"});
-    if (rules.output.find("anchor \"productivity-blocker/*\"") == std::string::npos) {
+    require(rules.status == 0, "Cannot inspect PF rules: " + rules.output);
+    if (!hasAnchor(rules.output)) {
         std::istringstream input(rules.output);
         std::string line;
         while (std::getline(input, line))
@@ -21,13 +52,25 @@ static void ensurePFEnabled() {
                         line.starts_with("No ALTQ") || line.starts_with("ALTQ related"),
                     "PF has custom active rules; install the productivity-blocker anchor without "
                     "replacing them");
-        checked({"/sbin/pfctl", "-f", "/etc/pf.conf"});
+        const fs::path path = "/etc/pf.conf";
+        struct stat st{};
+        require(lstat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == 0 &&
+                    st.st_gid == 0 && !(st.st_mode & 0022),
+                "Unexpected PF configuration ownership or permissions");
+        auto before = readText(path);
+        auto after = repairedPFConfig(before);
+        if (before != after) {
+            fs::copy_file(path, "/etc/pf.conf.pbl-backup", fs::copy_options::skip_existing);
+            require(readText(path) == before, "PF configuration changed during repair");
+            atomicWrite(path, after, st.st_mode & 0777);
+        }
+        checked({"/sbin/pfctl", "-R", "-f", path.string()});
         rules = run({"/sbin/pfctl", "-s", "rules"});
+        require(rules.status == 0 && hasAnchor(rules.output),
+                "PF did not load the productivity-blocker anchor");
     }
-    require(rules.status == 0 &&
-                rules.output.find("anchor \"productivity-blocker/*\"") != std::string::npos,
-            "Run local setup to install the PF anchor");
     auto status = run({"/sbin/pfctl", "-s", "info"});
+    require(status.status == 0, "Cannot inspect PF status: " + status.output);
     if (status.output.find("Status: Enabled") == std::string::npos)
         checked({"/sbin/pfctl", "-E"});
 }

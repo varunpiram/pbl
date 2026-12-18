@@ -2,6 +2,8 @@
 #include "resource.hpp"
 
 namespace blocker {
+std::string repairedPFConfig(const std::string& config);
+
 class MacOSWebsite final : public Resource {
   public:
     MacOSWebsite(ResourceDefinition, fs::path state);

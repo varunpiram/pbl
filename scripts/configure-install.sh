@@ -18,9 +18,5 @@ cat > "$job" <<PLIST
 PLIST
 chown root:wheel "$job"
 chmod 644 "$job"
-if ! grep -Fq 'anchor "productivity-blocker/*"' /etc/pf.conf; then
-    [[ -e /etc/pf.conf.pbl-backup ]] || cp -p /etc/pf.conf /etc/pf.conf.pbl-backup
-    printf '\nanchor "productivity-blocker/*"\n' >> /etc/pf.conf
-fi
 launchctl bootstrap system "$job"
 "$worker" renew || printf 'Open pbl to finish setup and resolve the blocking errors above.\n' >&2
