@@ -19,4 +19,8 @@ PLIST
 chown root:wheel "$job"
 chmod 644 "$job"
 launchctl bootstrap system "$job"
+# Let renew register these jobs against the new worker instead of the old signing hash.
+for command in renew refresh watch; do
+    launchctl bootout "system/local.productivityblocker.$command" 2>/dev/null || true
+done
 "$worker" renew || printf 'Open pbl to finish setup and resolve the blocking errors above.\n' >&2
