@@ -74,7 +74,6 @@ struct RootView: View {
         ]) == .darkAqua }
         .tint(accent)
         .onAppear { model.refresh()
-            model.promptForBlockingAccess()
             expanded = selected
         }
         .onReceive(model.$sets) { _ in now = Date() }
