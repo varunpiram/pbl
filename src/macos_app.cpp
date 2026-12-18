@@ -10,8 +10,10 @@
 #include <membership.h>
 #include <sstream>
 #include <sys/acl.h>
+#include <sys/attr.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <uuid/uuid.h>
 
 namespace blocker {
 namespace {
@@ -53,7 +55,26 @@ struct OriginalMetadata {
     unsigned uid, gid, mode, flags;
     std::string acl;
     timespec born{};
+    std::string volume{};
 };
+
+std::string volumeUUID(int fd) {
+    attrlist attributes{};
+    attributes.bitmapcount = ATTR_BIT_MAP_COUNT;
+    attributes.volattr = ATTR_VOL_INFO | ATTR_VOL_UUID;
+
+    struct {
+        std::uint32_t length;
+        uuid_t uuid;
+    } result{};
+
+    require(fgetattrlist(fd, &attributes, &result, sizeof(result), 0) == 0 &&
+                result.length == sizeof(result) && !uuid_is_null(result.uuid),
+            "Cannot identify app volume");
+    uuid_string_t text;
+    uuid_unparse_upper(result.uuid, text);
+    return text;
+}
 
 OriginalMetadata capture(int fd) {
     struct stat st{};
@@ -76,23 +97,36 @@ OriginalMetadata readMetadata(const fs::path& path) {
     std::istringstream in(readText(path));
     require(bool(in >> tag >> m.device >> m.inode >> m.uid >> m.gid >> m.mode >> m.flags >>
                  std::quoted(m.acl)) &&
-                (tag == "METADATA1" || tag == "METADATA2"),
+                (tag == "METADATA1" || tag == "METADATA2" || tag == "METADATA3"),
             "Invalid restoration record");
-    if (tag == "METADATA2")
+    if (tag != "METADATA1")
         require(bool(in >> m.born.tv_sec >> m.born.tv_nsec), "Invalid installation birth time");
+    if (tag == "METADATA3") {
+        uuid_t parsed;
+        require(bool(in >> std::quoted(m.volume)) && uuid_parse(m.volume.c_str(), parsed) == 0 &&
+                    m.volume.size() == 36 && !uuid_is_null(parsed),
+                "Invalid app volume UUID");
+        uuid_string_t text;
+        uuid_unparse_upper(parsed, text);
+        m.volume = text;
+    }
     return m;
 }
 
 void saveMetadata(const fs::path& path, const OriginalMetadata& m) {
     std::ostringstream out;
-    out << "METADATA2 " << m.device << ' ' << m.inode << ' ' << m.uid << ' ' << m.gid << ' '
+    out << "METADATA3 " << m.device << ' ' << m.inode << ' ' << m.uid << ' ' << m.gid << ' '
         << m.mode << ' ' << m.flags << ' ' << std::quoted(m.acl) << ' ' << m.born.tv_sec << ' '
-        << m.born.tv_nsec << '\n';
+        << m.born.tv_nsec << ' ' << std::quoted(m.volume) << '\n';
     atomicWrite(path, out.str());
 }
 
-bool matches(const struct stat& st, const OriginalMetadata& original) {
-    return S_ISDIR(st.st_mode) && std::uint64_t(st.st_dev) == original.device &&
+bool matches(int fd, const struct stat& st, const OriginalMetadata& original) {
+    struct stat opened{};
+    return fstat(fd, &opened) == 0 && st.st_dev == opened.st_dev && st.st_ino == opened.st_ino &&
+           S_ISDIR(st.st_mode) &&
+           (original.volume.empty() ? std::uint64_t(st.st_dev) == original.device
+                                    : volumeUUID(fd) == original.volume) &&
            st.st_ino == original.inode &&
            (!original.born.tv_sec || (st.st_birthtimespec.tv_sec == original.born.tv_sec &&
                                       st.st_birthtimespec.tv_nsec == original.born.tv_nsec));
@@ -100,7 +134,7 @@ bool matches(const struct stat& st, const OriginalMetadata& original) {
 
 void verifyIdentity(int fd, const OriginalMetadata& original) {
     struct stat st{};
-    require(fstat(fd, &st) == 0 && matches(st, original),
+    require(fstat(fd, &st) == 0 && matches(fd, st, original),
             "App installation changed; refusing to modify a replacement");
 }
 
@@ -133,7 +167,7 @@ std::vector<fs::path> journals(const fs::path& base) {
 fs::path installationJournal(int fd, const fs::path& base) {
     struct stat st{};
     require(fstat(fd, &st) == 0, "Cannot stat app");
-    if (fs::exists(base) && matches(st, readMetadata(base)))
+    if (fs::exists(base) && matches(fd, st, readMetadata(base)))
         return base;
     return base.parent_path() / (base.stem().string() + "." + std::to_string(st.st_ino) + "." +
                                  std::to_string(st.st_birthtimespec.tv_sec) + "." +
@@ -229,12 +263,13 @@ void MacOSApp::block() {
         auto original = capture(fd.fd);
         require(!(original.flags & (UF_IMMUTABLE | SF_IMMUTABLE | UF_APPEND | SF_APPEND)),
                 "App already has restrictive flags; refusing to modify it");
+        original.volume = volumeUUID(fd.fd);
         saveMetadata(journal, original);
     }
     auto original = readMetadata(journal);
     verifyIdentity(fd.fd, original);
     struct stat path{};
-    require(lstat(definition_.target.c_str(), &path) == 0 && matches(path, original),
+    require(lstat(definition_.target.c_str(), &path) == 0 && matches(fd.fd, path, original),
             "App moved during blocking; retry");
     requireAppChange(fchflags(fd.fd, original.flags), "Cannot clear our immutable flag");
     ACL acl(acl_from_text(original.acl.c_str()));
@@ -252,7 +287,7 @@ void MacOSApp::block() {
     requireAppChange(fchown(fd.fd, 0, original.gid), "Cannot protect app ownership");
     requireAppChange(fchflags(fd.fd, original.flags | UF_IMMUTABLE), "Cannot protect app flags");
     stopInstances(definition_);
-    require(lstat(definition_.target.c_str(), &path) == 0 && matches(path, original),
+    require(lstat(definition_.target.c_str(), &path) == 0 && matches(fd.fd, path, original),
             "App moved during blocking; restoration record retained");
     checkPending(journal_, journal);
 }

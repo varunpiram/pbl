@@ -167,6 +167,7 @@ void restoration(const fs::path& executable) {
         if (entry.path().extension() == ".metadata") {
             auto text = readText(entry.path());
             text.replace(0, 9, "METADATA1");
+            text.erase(text.rfind(' ')); // Remove the volume UUID as well as the birth time.
             text.erase(text.rfind(' '));
             text.erase(text.rfind(' '));
             text += '\n';
@@ -237,6 +238,31 @@ void restoration(const fs::path& executable) {
             "Denied partial restoration reports the OS error and preserves its journal");
     require(chmod(f.app.c_str(), 0755) == 0, "Reset fixture mode");
     app.unblock();
+
+    // Use the same installation and journal path throughout the remount simulation.
+    app.block();
+    saved = readText(journal);
+    require(saved.starts_with("METADATA3 "), "New journals store volume identity");
+    auto protectedMetadata = metadata(f.app);
+    auto wrongVolume = saved;
+    auto uuid = saved.rfind(' ') + 2;
+    wrongVolume.at(uuid) = saved.at(uuid) == 'A' ? 'B' : 'A';
+    atomicWrite(journal, wrongVolume);
+    rejected(
+        [&] {
+            app.unblock();
+        },
+        "App installation changed");
+    require(readText(journal) == wrongVolume && metadata(f.app) == protectedMetadata,
+            "A different volume cannot restore even a matching device and inode");
+
+    auto remounted = saved;
+    auto device = remounted.find(' ') + 1;
+    remounted.replace(device, remounted.find(' ', device) - device, "0");
+    atomicWrite(journal, remounted);
+    app.unblock();
+    require(!fs::exists(journal) && metadata(f.app) == original && f.executable(),
+            "Same volume and installation restore after a mount device number change");
 }
 
 int main(int argc, char** argv) {

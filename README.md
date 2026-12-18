@@ -20,7 +20,10 @@ The installer is unsigned and the app is ad-hoc signed, not notarized. macOS may
 - **Quick Block:** choose a set and a duration, then start the block.
 - **Schedule:** choose weekdays and time ranges that repeat each week.
 
-Blocking continues while the app is closed and across restarts.
+Blocking continues while the app is closed and across restarts. If a macOS update resets the
+default firewall configuration, pbl restores its missing PF anchor on the next website block
+or refresh. If you use custom PF rules, configure the `anchor "productivity-blocker/*"` entry
+yourself.
 
 ## Build
 
@@ -46,6 +49,10 @@ requirement of certificate-signed apps; unsigned and ad-hoc apps use location po
 selections retain location policy until saved again. Restoration records belong to individual
 installations and are never applied to a replacement. If an original installation cannot be restored,
 pbl retains its record and reports the pending restoration.
+
+New restoration records identify the volume by UUID, so a restart can change its device number
+without preventing restoration. Older records keep their original checks. Finish active app
+blocks before downgrading, since earlier versions cannot read the new records.
 
 The saved state upgrades to format 2; older pbl releases cannot read the upgraded state.
 
