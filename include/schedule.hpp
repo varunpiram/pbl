@@ -43,7 +43,6 @@ struct Operation {
     bool block;
     Timestamp time;
     bool set = false;
-    std::string id() const;
     bool operator==(const Operation&) const = default;
 };
 
@@ -57,7 +56,8 @@ struct Schedule {
 };
 
 Timestamp currentTime();
-std::vector<Operation> resolveSchedule(const Schedule&, Timestamp now = currentTime());
+std::vector<Operation> resolveSchedule(const Schedule&, Timestamp now = currentTime(),
+                                       Timestamp preserveBefore = INT64_MAX);
 std::map<std::string, Operation> currentOperations(const Schedule&, Timestamp, bool sets = false);
 std::vector<std::pair<Timestamp, Timestamp>> setIntervals(const Schedule&, const std::string&,
                                                           bool quickOnly = false);

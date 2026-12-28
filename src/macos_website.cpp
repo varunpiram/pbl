@@ -113,10 +113,14 @@ void MacOSWebsite::block() {
             return resolveAddresses(definition_.target, now);
         },
         now);
-    const std::string filter = "table <blocked> persist\nblock return out quick to <blocked>\n";
+    const std::string filter = "table <blocked> persist\n"
+                               "block return out quick to <blocked>\n"
+                               "block drop in quick from <blocked>\n";
+    auto active = run({"/sbin/pfctl", "-a", anchor, "-s", "rules"});
     bool reinstall = !fs::exists(rulesFile) || readText(rulesFile) != filter ||
-                     run({"/sbin/pfctl", "-a", anchor, "-s", "rules"}).output.find("<blocked>") ==
-                         std::string::npos;
+                     active.status != 0 ||
+                     active.output.find("out quick from any to <blocked>") == std::string::npos ||
+                     active.output.find("in quick from <blocked>") == std::string::npos;
     if (reinstall) {
         atomicWrite(rulesFile, filter);
         checked({"/sbin/pfctl", "-a", anchor, "-f", rulesFile.string()});
@@ -129,9 +133,12 @@ void MacOSWebsite::block() {
     }
     checked(replace);
     for (const auto& [address, expiry] : addresses)
-        if (reinstall || !previous.contains(address))
+        if (reinstall || !previous.contains(address)) {
+            // Existing PF state bypasses new filter rules, in either direction.
             checked({"/sbin/pfctl", "-k",
                      address.find(':') == std::string::npos ? "0.0.0.0/0" : "::/0", "-k", address});
+            checked({"/sbin/pfctl", "-k", address});
+        }
     atomicWrite(file, cache.str());
 }
 

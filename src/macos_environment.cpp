@@ -5,8 +5,6 @@
 #include "storage.hpp"
 #include "process.hpp"
 #include <algorithm>
-#include <cstdlib>
-#include <ctime>
 #include <sstream>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -95,42 +93,19 @@ static std::string jobPlist(const std::string& label, const fs::path& executable
 }
 
 void MacOSEnvironment::synchronizeJobs(const Schedule& schedule, Timestamp now) {
-    require(unsetenv("TZ") == 0, "Cannot select system timezone");
-    tzset();
-    fs::path directory = "/Library/LaunchDaemons";
-    fs::create_directories(directory);
+    const fs::path directory = "/Library/LaunchDaemons";
     const std::string prefix = "local.productivityblocker.";
-    std::map<std::string, std::string> expected;
-    expected[prefix + "renew"] =
-        jobPlist(prefix + "renew", executable_, {"renew"},
-                 "<key>StartCalendarInterval</key><dict><key>Hour</key><integer>3</integer>"
-                 "<key>Minute</key><integer>15</integer></dict>");
+    const auto label = prefix + "renew";
+    synchronizeJob(directory, label,
+                   jobPlist(label, executable_, {"schedule"},
+                            "<key>KeepAlive</key><true/><key>StandardErrorPath</key><string>" +
+                                xml((state_ / "schedule.log").string()) + "</string>"));
     synchronizeWebsiteJobs(schedule, now);
-    for (const auto& operation : schedule.operations)
-        if (!operation.set && operation.time > now) {
-            std::time_t timestamp = operation.time;
-            std::tm date{};
-            require(localtime_r(&timestamp, &date) != nullptr, "Invalid calendar timestamp");
-
-            std::string label = prefix + operation.id();
-            std::ostringstream out;
-            out << "<key>StartCalendarInterval</key><dict>";
-            for (auto [key, value] :
-                 std::vector<std::pair<std::string, int>>{{"Month", date.tm_mon + 1},
-                                                          {"Day", date.tm_mday},
-                                                          {"Hour", date.tm_hour},
-                                                          {"Minute", date.tm_min}})
-                out << "<key>" << key << "</key><integer>" << value << "</integer>";
-            out << "</dict>";
-            expected[label] = jobPlist(label, executable_, {"execute", operation.id()}, out.str());
-        }
-
-    for (const auto& [label, contents] : expected)
-        synchronizeJob(directory, label, contents);
+    // Retire the per-deadline calendar jobs left by older installations.
     for (const auto& entry : fs::directory_iterator(directory)) {
         auto label = entry.path().stem().string();
         if (entry.path().extension() != ".plist" || !label.starts_with(prefix) ||
-            expected.contains(label) || label == prefix + "watch" || label == prefix + "refresh")
+            (!label.ends_with(".block") && !label.ends_with(".unblock")))
             continue;
         synchronizeJob(directory, label, {});
     }

@@ -8,4 +8,4 @@ case "$mode" in
     *) echo 'Usage: bash scripts/format.sh [--check]' >&2; exit 2 ;;
 esac
 clang-format "${clang_options[@]}" include/*.hpp include/*.h src/*.cpp bridge/*.h bridge/*.mm tests/*.cpp tests/*.mm
-swiftformat ui bridge/BackendClient.swift scripts/generate-icon.swift --config .swiftformat "${swift_options[@]}"
+swiftformat ui tests/startup.swift bridge/BackendClient.swift scripts/generate-icon.swift --config .swiftformat "${swift_options[@]}"

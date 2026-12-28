@@ -37,11 +37,6 @@ static Timestamp resolveLocalTime(std::tm day, int minutes, int extraDay) {
     return result;
 }
 
-std::string Operation::id() const {
-    return (set ? "set." : "") + target + "." + std::to_string(time) +
-           (block ? ".block" : ".unblock");
-}
-
 static std::vector<Operation> resolveRequests(const Schedule& schedule) {
     auto requests = schedule.requests;
     std::sort(requests.begin(), requests.end(), [](const Request& a, const Request& b) {
@@ -81,7 +76,8 @@ static std::vector<Operation> resolveRequests(const Schedule& schedule) {
     return result;
 }
 
-std::vector<Operation> resolveSchedule(const Schedule& schedule, Timestamp now) {
+std::vector<Operation> resolveSchedule(const Schedule& schedule, Timestamp now,
+                                       Timestamp preserveBefore) {
     auto expanded = schedule;
     auto interval = [&](const std::string& set, Timestamp start, Timestamp end) {
         auto id = ".weekly" + std::to_string(expanded.nextRequest);
@@ -108,7 +104,7 @@ std::vector<Operation> resolveSchedule(const Schedule& schedule, Timestamp now) 
             }
     }
     for (const auto& [set, op] : currentOperations(schedule, now, true))
-        if (op.block) {
+        if (op.block && op.time < preserveBefore) {
             auto end = std::find_if(
                 schedule.operations.begin(), schedule.operations.end(), [&](const Operation& next) {
                     return next.set && next.target == set && !next.block && next.time > now;

@@ -8,7 +8,7 @@ extension RootView {
                 let active = set.activeInterval(at: now, quickOnly: true)
                 let locked = set.activeEnd(at: now) != nil
                 let end = active?.end
-                Picker("Set", selection: $selected) {
+                Picker("Set", selection: Binding(get: { set.id }, set: { selected = $0 })) {
                     ForEach(model.sets) { Text($0.name).tag($0.id) }
                 }
                 .pickerStyle(.menu)

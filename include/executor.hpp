@@ -10,7 +10,7 @@ class Executor {
     void saveSet(BlockSet, std::vector<ResourceDefinition>, std::vector<WeeklyWindow>);
     void removeSet(const std::string&);
     void submit(const std::vector<Submission>&);
-    void execute(const std::string& operation);
+    void monitor();
     void recover();
     void refreshWebsites();
     Schedule inspect();
@@ -19,7 +19,7 @@ class Executor {
     fs::path state_;
     MacOSEnvironment& environment_;
     Schedule load();
-    void applyCurrent(const Schedule&);
+    void applyCurrent(const Schedule&, Timestamp since = -1);
     void commit(Schedule&);
 };
 }

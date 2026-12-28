@@ -42,7 +42,15 @@ int main() {
                 break;
             }
         require(ipv4, "Fixture requires an IPv4 address");
+        auto rules =
+            run({"/sbin/pfctl", "-a", "productivity-blocker/" + definition.id, "-s", "rules"});
+        require(rules.status == 0 &&
+                    rules.output.find("in quick from <blocked>") != std::string::npos,
+                "PF did not block inbound traffic");
+        auto path = fs::path(directory) / (definition.id + ".pf");
+        auto installed = fs::last_write_time(path);
         website.block();
+        require(fs::last_write_time(path) == installed, "Refresh reinstalled healthy PF rules");
         website.unblock();
         website.unblock();
         require(readText("/etc/hosts") == before, "Hosts were not restored exactly");

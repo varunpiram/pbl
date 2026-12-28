@@ -28,7 +28,7 @@ struct RootView: View {
 
     let days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     var index: Int? {
-        model.sets.firstIndex { $0.id == selected }
+        model.sets.firstIndex { $0.id == selected } ?? model.sets.indices.first
     }
 
     var surface: Color {
@@ -47,18 +47,30 @@ struct RootView: View {
                     header
                 }
                 Group {
-                    switch pane {
-                    case .quick: quickPane
-                    case .sets:
-                        if model.sets.isEmpty {
-                            VStack(spacing: 24) {
-                                emptyView("Create a set to get started", symbol: "square.stack")
-                                Button("Create set") { addSet() }.buttonStyle(ActionButtonStyle())
-                            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if model.startup != .ready {
+                        if model.busy || model.startup == .loading {
+                            ProgressView("Loading sets…")
                         } else {
-                            setsPane
+                            VStack(spacing: 16) {
+                                Text("Couldn’t load your sets")
+                                Button("Retry") { model.refresh() }
+                            }
                         }
-                    case .schedule: schedulePane
+                    } else {
+                        switch pane {
+                        case .quick: quickPane
+                        case .sets:
+                            if model.sets.isEmpty {
+                                VStack(spacing: 24) {
+                                    emptyView("Create a set to get started", symbol: "square.stack")
+                                    Button("Create set") { addSet() }
+                                        .buttonStyle(ActionButtonStyle())
+                                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                            } else {
+                                setsPane
+                            }
+                        case .schedule: schedulePane
+                        }
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -100,7 +112,7 @@ struct RootView: View {
                 ? BlockerModel.blockingAccessInstructions : model.error ?? "") }
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
             now = Date()
-            model.refresh()
+            model.timeZoneChanged()
         }
         .onReceive(NotificationCenter.default
             .publisher(for: NSApplication.didBecomeActiveNotification))

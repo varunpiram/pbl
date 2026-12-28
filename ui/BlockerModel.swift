@@ -54,7 +54,10 @@ struct FocusSet: Identifiable, Codable {
     }
 
     @Published var error: String?
+    enum Startup { case loading, ready, failed }
+    @Published private(set) var startup = Startup.loading
     @Published var busy = false
+    private var pendingReconcile = false
     private var client: BackendClient?
     static let blockingAccessInstructions = "macOS denied a change to an app. Check pbl Blocking Service in System Settings → Privacy & Security → App Management, then retry. If access is still denied, you can enable Full Disk Access for the service. This also grants access to private data such as Mail and Messages."
 
@@ -65,7 +68,21 @@ struct FocusSet: Identifiable, Codable {
     }
 
     func refresh(reconcile: Bool = true) {
-        send(["command": reconcile ? "renew" : "read"])
+        // Show the saved setup before the slower firewall and app reconciliation.
+        if startup != .ready && !busy {
+            pendingReconcile = true
+            send(["command": "read"])
+        } else {
+            send(["command": reconcile ? "renew" : "read"])
+        }
+    }
+
+    func timeZoneChanged() {
+        if busy {
+            pendingReconcile = true
+        } else {
+            refresh()
+        }
     }
 
     func edit(_ index: Int, change: (inout FocusSet) -> Void) {
@@ -98,7 +115,15 @@ struct FocusSet: Identifiable, Codable {
             let data = try JSONSerialization.data(withJSONObject: input)
             busy = true
             client!.request(data) { result in
-                defer { self.busy = false }
+                defer {
+                    self.busy = false
+                    if self.pendingReconcile {
+                        self.pendingReconcile = false
+                        if self.startup == .ready {
+                            self.refresh()
+                        }
+                    }
+                }
                 do {
                     var updated = try JSONDecoder().decode([FocusSet].self, from: result.get())
                     let order = UserDefaults.standard.stringArray(forKey: "setOrder") ?? []
@@ -117,11 +142,19 @@ struct FocusSet: Identifiable, Codable {
                             (order.firstIndex(of: $0.id) ?? Int.max) <
                                 (order.firstIndex(of: $1.id) ?? Int.max)
                         }
+                    self.startup = .ready
                 } catch { self.error = error.localizedDescription
+                    if self.startup != .ready {
+                        self.startup = .failed
+                    }
                     self.client = nil
                 }
             }
         } catch {
+            pendingReconcile = false
+            if startup != .ready {
+                startup = .failed
+            }
             self.error = "Unable to connect. Reinstall pbl, then reopen it.\n" + error
                 .localizedDescription
         }

@@ -23,7 +23,16 @@ The installer is unsigned and the app is ad-hoc signed, not notarized. macOS may
 - **Quick Block:** choose a set and a duration, then start the block.
 - **Schedule:** choose weekdays and time ranges that repeat each week.
 
-Blocking continues while the app is closed and across restarts. If a macOS update resets the
+Blocking continues while the app is closed and across restarts. Weekly windows follow the
+Mac's local time zone automatically. A block already in progress keeps its original deadline.
+Overlapping windows stay blocked until the last one ends. Quick blocks use elapsed time.
+
+A website entry covers the hostname and its www alias. The firewall blocks traffic in both
+directions for resolved addresses. A chat or call on another server can stay connected.
+Add known gateway or media hostnames to the same set if needed. Sites sharing a blocked
+IP address can be affected too.
+
+If a macOS update resets the
 default firewall configuration, pbl restores its missing PF anchor on the next website block
 or refresh. If you use custom PF rules, configure the `anchor "productivity-blocker/*"` entry
 yourself.

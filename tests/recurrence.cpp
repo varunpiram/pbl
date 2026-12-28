@@ -102,6 +102,11 @@ int main() {
     auto moved = resources(resolveSchedule(s, active));
     require(moved[1].time == deadline && moved[2].time == at(19, 9),
             "Travel preserves active deadline and rebases future blocks");
+    auto slept = resources(resolveSchedule(s, active, now));
+    require(slept.front().time == at(19, 9) && slept.front().time > active,
+            "Travel before a missed start cannot activate a stale old-zone window on wake");
+    auto locked = resources(resolveSchedule(s, active, active - 60));
+    require(locked == moved, "Travel after a start preserves its locked deadline");
     setenv("TZ", "America/New_York", 1);
     tzset();
     s.operations.clear();

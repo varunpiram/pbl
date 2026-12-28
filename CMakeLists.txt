@@ -27,6 +27,12 @@ if(BUILD_TESTING)
     add_executable(website-test tests/website.cpp)
     target_link_libraries(website-test PRIVATE blocker)
     add_test(NAME website COMMAND website-test)
+    # Fake the hosts and pfctl boundaries. This test cannot invoke the live adapters.
+    add_executable(firewall-test tests/firewall.cpp src/macos_website.cpp src/dns.cpp
+                   src/storage.cpp src/resource.cpp)
+    target_include_directories(firewall-test PRIVATE include)
+    target_link_libraries(firewall-test PRIVATE resolv)
+    add_test(NAME firewall COMMAND firewall-test)
     add_executable(recurrence-test tests/recurrence.cpp)
     target_link_libraries(recurrence-test PRIVATE blocker)
     add_test(NAME recurrence COMMAND recurrence-test)
@@ -48,6 +54,16 @@ endif()
 option(PBL_BUILD_APP "Build the native macOS app" ON)
 if(PBL_BUILD_APP)
     find_program(SWIFTC_EXECUTABLE swiftc REQUIRED)
+    if(BUILD_TESTING)
+        set(STARTUP_TEST "${CMAKE_BINARY_DIR}/pbl-startup-test")
+        add_custom_command(OUTPUT "${STARTUP_TEST}"
+            COMMAND "${SWIFTC_EXECUTABLE}" -parse-as-library
+                "${CMAKE_SOURCE_DIR}/ui/BlockerModel.swift" "${CMAKE_SOURCE_DIR}/tests/startup.swift"
+                -o "${STARTUP_TEST}"
+            DEPENDS ui/BlockerModel.swift tests/startup.swift VERBATIM)
+        add_custom_target(startup-test ALL DEPENDS "${STARTUP_TEST}")
+        add_test(NAME startup COMMAND "${STARTUP_TEST}")
+    endif()
     set(APP_BUNDLE "${CMAKE_BINARY_DIR}/pbl.app")
     file(MAKE_DIRECTORY "${APP_BUNDLE}/Contents/MacOS")
     file(MAKE_DIRECTORY "${APP_BUNDLE}/Contents/Resources")
