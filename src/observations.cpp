@@ -18,21 +18,6 @@ std::string lower(std::string name) {
             c += 'a' - 'A';
     return name;
 }
-
-std::string publicAddress(Bytes ip) {
-    if (ip.size() == 4) {
-        auto a = ip[0], b = ip[1];
-        if (!a || a == 10 || a == 127 || a >= 224 || (a == 169 && b == 254) ||
-            (a == 172 && b >= 16 && b < 32) || (a == 192 && b == 168) ||
-            (a == 100 && b >= 64 && b < 128) || (a == 198 && (b == 18 || b == 19)))
-            return {};
-    } else if (ip.size() != 16 || (ip[0] & 0xe0) != 0x20)
-        return {};
-    char address[INET6_ADDRSTRLEN];
-    if (!inet_ntop(ip.size() == 4 ? AF_INET : AF_INET6, ip.data(), address, sizeof(address)))
-        return {};
-    return address;
-}
 }
 
 std::string dnsFilter(const std::string& localAddress) {

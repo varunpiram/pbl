@@ -101,7 +101,8 @@ static AddressCache loadAddresses(const fs::path& file, const fs::path& legacy, 
 }
 
 void MacOSWebsite::block() {
-    updateHosts(definition_.id, blockedHosts(definition_));
+    auto coverage = services().coverage(definition_.target);
+    updateHosts(definition_.id, coverage.hosts);
     ensurePFEnabled();
     const auto file = state_ / (definition_.id + ".dns");
     const auto rulesFile = state_ / (definition_.id + ".pf");
@@ -110,14 +111,14 @@ void MacOSWebsite::block() {
     auto addresses = refreshAddresses(
         previous,
         [&] {
-            return resolveAddresses(definition_.target, now);
+            return resolveAddresses(definition_.target, now, coverage.endpoints);
         },
         now);
     install(previous, addresses);
 }
 
 void MacOSWebsite::includeRecent(const AddressCache& recent) {
-    if (!definition_.related() || recent.empty())
+    if (!definition_.monitorsDNS() || recent.empty())
         return;
     auto now = currentTime();
     auto previous =

@@ -10,7 +10,7 @@ struct RootView: View {
     @State var systemDark = NSApp.effectiveAppearance
         .bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
     @State var resourceName = ""
-    @State var includeRelated = false
+    @State var monitorDNS = false
     @State var editingWebsite: String?
     @State var resourceKind: ResourceKind?
     @State var selectedDay = 1
@@ -311,7 +311,10 @@ struct RootView: View {
                 .font(.system(size: 13))
                 .frame(width: 320)
                 .disabled(editingWebsite != nil)
-            Toggle("Include related domains and subdomains", isOn: $includeRelated)
+            Text("Known related domains are included automatically.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Toggle("Monitor DNS for additional connections", isOn: $monitorDNS)
             Text(
                 "While enabled, pbl checks this Mac’s unencrypted DNS lookups even before a block. It remembers matching IPs locally. Other sites sharing an IP may also be blocked."
             )
@@ -376,17 +379,17 @@ struct RootView: View {
         let name = resourceName.trimmingCharacters(in: .whitespacesAndNewlines)
         if let editingWebsite {
             if let i = model.sets[index].resources.firstIndex(where: { $0.id == editingWebsite }),
-               model.sets[index].resources[i].related != includeRelated
+               model.sets[index].resources[i].related != monitorDNS
             {
                 model.edit(index) { $0.resources[i] = BlockResource(
                     name: name,
-                    related: includeRelated
+                    related: monitorDNS
                 ) }
             }
         } else if !model.sets[index].resources.contains(where: { $0.name == name }) {
             model.edit(index) { $0.resources.append(BlockResource(
                 name: name,
-                related: includeRelated
+                related: monitorDNS
             )) }
         }
         resourceKind = nil

@@ -124,7 +124,7 @@ void observeServices() {
             for (const auto& [id, set] : plan.sets)
                 for (const auto& rid : set.resources) {
                     const auto& resource = plan.resources.at(rid);
-                    if (resource.related())
+                    if (resource.monitorsDNS())
                         data.targets[rid] = services().domains(resource.target);
                 }
             if (data.targets.empty())

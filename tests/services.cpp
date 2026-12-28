@@ -1,6 +1,7 @@
 #include "observations.hpp"
 #include "storage.hpp"
 #include <iostream>
+#include <algorithm>
 #include <pcap/pcap.h>
 
 using namespace blocker;
@@ -91,6 +92,19 @@ int main(int argc, char** argv) {
                 !matchesDomain(group, "notdiscord.gg") &&
                 !matchesDomain(group, "discord.gg.example"),
             "Generic mapping and label boundaries");
+    auto coverage = catalog.coverage("discord.com");
+    Domains names(coverage.hosts.begin(), coverage.hosts.end());
+    require(names.contains("discord.gg") && names.contains("www.discord.media") &&
+                names.contains("gateway.discord.gg") &&
+                coverage.endpoints == Domains{"gateway.discord.gg"} &&
+                catalog.coverage("discord.gg").endpoints == coverage.endpoints &&
+                catalog.coverage("gateway.discord.gg").endpoints.empty(),
+            "Static service aliases and gateway lookup require no monitoring opt-in");
+    auto other = catalog.coverage("x.com");
+    require(std::ranges::find(other.hosts, "twitter.com") != other.hosts.end() &&
+                other.endpoints.empty() && catalog.coverage("notdiscord.gg").hosts.size() == 2 &&
+                catalog.coverage("192.0.2.1").hosts == websiteHosts("192.0.2.1"),
+            "Keep coverage scoped to the selected service");
     Observations data;
     data.targets = {{"chat", group}, {"other", catalog.domains("reddit.com")}};
     auto host = "Gateway.Discord.GG";

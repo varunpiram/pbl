@@ -29,16 +29,21 @@ Overlapping windows stay blocked until the last one ends. Quick blocks use elaps
 
 ### Related domains
 
-By default, a website entry covers the entered hostname and its www alias. To include
-related domains, open **Sets**, click the sliders next to an unlocked website, and enable
-**Include related domains and subdomains**. The same switch is available when adding a
-website. Existing entries keep their current scope.
-
-pbl looks up the service in a [bundled catalog](assets/services/domains.txt) adapted from
+New and existing website blocks automatically include related domains from the
+[bundled catalog](assets/services/domains.txt) adapted from
 [AdGuard HostlistsRegistry](https://github.com/AdguardTeam/HostlistsRegistry/tree/main/services).
-For example, Discord includes discord.gg and discord.media. An unknown or ambiguous name
-covers only its own domain and observed subdomains. Catalog domains and their www aliases
-go into the hosts file during a block. pbl does not query every domain in a service.
+Blocking discord.com also covers discord.gg and discord.media. Unknown or ambiguous names
+keep their own hostname and www alias. The hosts file matches exact names, so the catalog
+doesn't automatically catch every subdomain.
+
+For active connections, pbl resolves the entered site, its www alias and matching
+[connection gateways](assets/services/endpoints.txt), such as gateway.discord.gg.
+The firewall blocks those addresses in both directions and clears their connection state.
+Other sites sharing an IP can be affected. pbl does not resolve every catalog entry.
+
+To learn additional addresses such as dynamically assigned voice servers, open **Sets**,
+click the sliders next to an unlocked website and enable **Monitor DNS for additional
+connections** before opening the site. This is optional and off by default.
 
 While any set uses this option, a separate background worker checks this Mac's unencrypted
 UDP DNS traffic on the primary network interfaces, even outside block hours. This includes

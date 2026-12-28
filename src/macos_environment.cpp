@@ -40,9 +40,9 @@ ResourceDefinition validateResource(ResourceDefinition definition) {
                                            c == '-' || c == '.';
                                 }),
                 "Use an ASCII hostname, not a URL or wildcard");
-        if (definition.related())
+        if (definition.monitorsDNS())
             require(!services().domains(hostname).empty(),
-                    "Related domains need a full website hostname, such as example.com");
+                    "DNS monitoring needs a full website hostname, such as example.com");
     }
     return definition;
 }
@@ -110,7 +110,7 @@ void MacOSEnvironment::synchronizeJobs(const Schedule& schedule, Timestamp now) 
     bool observe = false;
     for (const auto& [id, set] : schedule.sets)
         for (const auto& rid : set.resources)
-            observe |= schedule.resources.at(rid).related();
+            observe |= schedule.resources.at(rid).monitorsDNS();
     const auto observer = prefix + "observe";
     try {
         synchronizeJob(

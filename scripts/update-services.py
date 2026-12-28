@@ -1,4 +1,4 @@
-"""Rebuild the optional domain catalog from a reviewed AdGuard services.json export."""
+"""Rebuild the bundled domain catalog from a reviewed AdGuard services.json export."""
 import hashlib
 import json
 from pathlib import Path

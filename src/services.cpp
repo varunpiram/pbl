@@ -18,6 +18,11 @@ Catalog::Catalog(const fs::path& path) {
                 it->second.clear(); // A shared domain cannot identify a service.
         }
     }
+    // Only explicitly listed gateways need IP lookups. Catalogs can have hundreds of aliases.
+    std::ifstream extra(path.parent_path() / "endpoints.txt");
+    while (std::getline(extra, line))
+        if (!line.empty() && !line.starts_with('#'))
+            endpoints.insert(line);
 }
 
 const Catalog& services() {
@@ -57,15 +62,20 @@ bool matchesDomain(const Domains& domains, const std::string& host) {
     return false;
 }
 
-std::vector<std::string> blockedHosts(const ResourceDefinition& site) {
-    auto hosts = websiteHosts(site.target);
-    if (!site.related())
-        return hosts;
-    Domains all(hosts.begin(), hosts.end());
-    for (const auto& domain : services().domains(site.target)) {
+WebsiteCoverage Catalog::coverage(const std::string& host) const {
+    auto names = websiteHosts(host);
+    Domains all(names.begin(), names.end()), extra;
+    auto group = domains(host);
+    for (const auto& domain : group) {
         all.insert(domain);
         all.insert("www." + domain);
     }
-    return {all.begin(), all.end()};
+    for (const auto& endpoint : endpoints)
+        if (matchesDomain(group, endpoint) && endpoint != names.front() &&
+            endpoint != names.back()) {
+            all.insert(endpoint);
+            extra.insert(endpoint);
+        }
+    return {{all.begin(), all.end()}, std::move(extra)};
 }
 }

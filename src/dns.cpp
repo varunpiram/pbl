@@ -35,12 +35,28 @@ struct Resolver {
     }
 };
 
-AddressCache resolveAddresses(const std::string& host, Timestamp now) {
+std::string publicAddress(std::span<const unsigned char> ip) {
+    if (ip.size() == 4) {
+        auto a = ip[0], b = ip[1];
+        if (!a || a == 10 || a == 127 || a >= 224 || (a == 169 && b == 254) ||
+            (a == 172 && b >= 16 && b < 32) || (a == 192 && b == 168) ||
+            (a == 100 && b >= 64 && b < 128) || (a == 198 && (b == 18 || b == 19)))
+            return {};
+    } else if (ip.size() != 16 || (ip[0] & 0xe0) != 0x20)
+        return {};
+    char address[INET6_ADDRSTRLEN];
+    if (!inet_ntop(ip.size() == 4 ? AF_INET : AF_INET6, ip.data(), address, sizeof(address)))
+        return {};
+    return address;
+}
+
+AddressCache resolveAddresses(const std::string& host, Timestamp now,
+                              const std::set<std::string>& endpoints) {
     if (isIPAddress(host))
         return {{host, now + 3600}};
     Resolver resolver;
     AddressCache result;
-    for (const auto& name : websiteHosts(host)) {
+    auto query = [&](const std::string& name, bool supplemental) {
         for (int type : {ns_t_a, ns_t_aaaa}) {
             unsigned char answer[65536];
             int size =
@@ -63,6 +79,13 @@ AddressCache resolveAddresses(const std::string& host, Timestamp now) {
                 if (ns_rr_type(record) != type)
                     continue;
                 require(ns_rr_rdlen(record) == (type == ns_t_a ? 4 : 16), "Invalid DNS address");
+                if (supplemental) {
+                    auto address =
+                        publicAddress({ns_rr_rdata(record), size_t(ns_rr_rdlen(record))});
+                    if (!address.empty())
+                        records.emplace_back(address, ns_rr_ttl(record));
+                    continue;
+                }
                 char address[INET6_ADDRSTRLEN];
                 require(inet_ntop(type == ns_t_a ? AF_INET : AF_INET6, ns_rr_rdata(record), address,
                                   sizeof(address)),
@@ -72,7 +95,16 @@ AddressCache resolveAddresses(const std::string& host, Timestamp now) {
             for (const auto& [address, ttl] : records)
                 result[address] = std::max(result[address], now + std::min(ttl, aliasTTL) + 60);
         }
-    }
+    };
+    for (const auto& name : websiteHosts(host))
+        query(name, false);
+    for (const auto& name : endpoints)
+        try {
+            query(name, true);
+        } catch (const std::exception& e) {
+            // A gateway lookup must never prevent blocking the original site.
+            std::cerr << e.what() << '\n';
+        }
     return result;
 }
 

@@ -11,10 +11,10 @@ struct ResourceDefinition {
     std::string id, type, target;
     unsigned user = 0;
     // The existing optional policy field stores an app signature or the
-    // website scope. Legacy readers still enforce the entered website.
+    // DNS monitoring opt-in. Static catalog coverage is always enabled.
     std::string requirement = {};
 
-    bool related() const {
+    bool monitorsDNS() const {
         return type == "website" && requirement == "related";
     }
 };

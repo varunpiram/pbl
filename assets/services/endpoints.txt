@@ -1,0 +1,2 @@
+# Exact connection gateways under catalog domains, one per line.
+gateway.discord.gg

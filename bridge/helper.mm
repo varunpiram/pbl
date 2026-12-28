@@ -39,7 +39,7 @@ static NSData* snapshot(const Schedule& schedule) {
                 @"id" : string(rid),
                 @"name" : string(r.target),
                 @"isApp" : @(r.type == "app"),
-                @"related" : @(r.related()),
+                @"related" : @(r.monitorsDNS()),
                 @"path" : string(r.target)
             }];
         }

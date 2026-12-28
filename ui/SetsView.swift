@@ -79,7 +79,7 @@ extension RootView {
                                         .frame(width: 20)
                                     Text(resource.name).font(.system(size: 13))
                                     if resource.related {
-                                        Text("Related domains")
+                                        Text("DNS monitoring")
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
@@ -89,11 +89,11 @@ extension RootView {
                                             Button {
                                                 editingWebsite = resource.id
                                                 resourceName = resource.name
-                                                includeRelated = resource.related
+                                                monitorDNS = resource.related
                                                 resourceKind = .website
                                             } label: { Image(systemName: "slider.horizontal.3") }
                                                 .buttonStyle(HoverButtonStyle())
-                                                .help("Edit website coverage")
+                                                .help("Edit DNS monitoring")
                                         }
                                         Button {
                                             model
@@ -128,7 +128,7 @@ extension RootView {
                     HStack {
                         Button { resourceName = ""
                             editingWebsite = nil
-                            includeRelated = false
+                            monitorDNS = false
                             resourceKind = .website
                         } label: {
                             Label("Website", systemImage: "plus")
