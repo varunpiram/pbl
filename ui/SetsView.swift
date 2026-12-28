@@ -78,8 +78,23 @@ extension RootView {
                                         .foregroundStyle(.secondary)
                                         .frame(width: 20)
                                     Text(resource.name).font(.system(size: 13))
+                                    if resource.related {
+                                        Text("Related domains")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
                                     Spacer()
                                     if !locked {
+                                        if !resource.isApp {
+                                            Button {
+                                                editingWebsite = resource.id
+                                                resourceName = resource.name
+                                                includeRelated = resource.related
+                                                resourceKind = .website
+                                            } label: { Image(systemName: "slider.horizontal.3") }
+                                                .buttonStyle(HoverButtonStyle())
+                                                .help("Edit website coverage")
+                                        }
                                         Button {
                                             model
                                                 .edit(index) {
@@ -112,6 +127,8 @@ extension RootView {
                     }
                     HStack {
                         Button { resourceName = ""
+                            editingWebsite = nil
+                            includeRelated = false
                             resourceKind = .website
                         } label: {
                             Label("Website", systemImage: "plus")

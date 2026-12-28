@@ -12,6 +12,8 @@ cmake --build build --target blocker-helper -j4
 codesign --force --sign - --options runtime build/blocker-helper build/blocker-worker
 backend="build/pbl Blocking Service.app"
 mkdir -p "$backend/Contents/MacOS"
+mkdir -p "$backend/Contents/Resources"
+ditto assets/services "$backend/Contents/Resources/services"
 cp assets/BackendInfo.plist "$backend/Contents/Info.plist"
 cp build/blocker-helper "$backend/Contents/MacOS/local.pbl.helper"
 cp build/blocker-worker "$backend/Contents/MacOS/local.productivityblocker.worker"

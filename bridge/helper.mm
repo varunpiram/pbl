@@ -39,6 +39,7 @@ static NSData* snapshot(const Schedule& schedule) {
                 @"id" : string(rid),
                 @"name" : string(r.target),
                 @"isApp" : @(r.type == "app"),
+                @"related" : @(r.related()),
                 @"path" : string(r.target)
             }];
         }
@@ -102,9 +103,10 @@ static NSData* snapshot(const Schedule& schedule) {
             for (NSDictionary* r in array(input[@"resources"])) {
                 require([r isKindOfClass:NSDictionary.class], "Invalid resource");
                 bool app = number(r[@"isApp"]) != 0;
-                resources.push_back({text(r[@"id"]), app ? "app" : "website",
-                                     text(app ? r[@"path"] : r[@"name"]),
-                                     NSXPCConnection.currentConnection.effectiveUserIdentifier});
+                resources.push_back(
+                    {text(r[@"id"]), app ? "app" : "website", text(app ? r[@"path"] : r[@"name"]),
+                     NSXPCConnection.currentConnection.effectiveUserIdentifier,
+                     !app && r[@"related"] && number(r[@"related"]) ? "related" : ""});
             }
             for (NSDictionary* w in array(input[@"windows"])) {
                 require([w isKindOfClass:NSDictionary.class], "Invalid weekly window");

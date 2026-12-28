@@ -6,6 +6,7 @@ struct BlockResource: Identifiable, Codable, Equatable {
     var name: String
     var isApp = false
     var path: String?
+    var related = false
     var symbol: String {
         isApp ? "app" : "globe"
     }

@@ -10,6 +10,8 @@ struct RootView: View {
     @State var systemDark = NSApp.effectiveAppearance
         .bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
     @State var resourceName = ""
+    @State var includeRelated = false
+    @State var editingWebsite: String?
     @State var resourceKind: ResourceKind?
     @State var selectedDay = 1
     @State var expanded: String?
@@ -300,17 +302,28 @@ struct RootView: View {
 
     var resourceSheet: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Add website").font(.system(size: 16, weight: .medium))
+            Text(editingWebsite == nil ? "Add website" : "Edit website").font(.system(
+                size: 16,
+                weight: .medium
+            ))
             TextField("example.com", text: $resourceName)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .frame(width: 320)
+                .disabled(editingWebsite != nil)
+            Toggle("Include related domains and subdomains", isOn: $includeRelated)
+            Text(
+                "While enabled, pbl checks this Mac’s unencrypted DNS lookups even before a block. It remembers matching IPs locally. Other sites sharing an IP may also be blocked."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .frame(width: 320, alignment: .leading)
             HStack {
                 Spacer()
                 Button("Cancel") { resourceKind = nil }
                     .buttonStyle(ActionButtonStyle())
                     .keyboardShortcut(.cancelAction)
-                Button("Add") { addResource() }
+                Button(editingWebsite == nil ? "Add" : "Save") { addResource() }
                     .buttonStyle(ActionButtonStyle())
                     .keyboardShortcut(.defaultAction)
                     .disabled(resourceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -361,8 +374,20 @@ struct RootView: View {
             return
         }
         let name = resourceName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !model.sets[index].resources.contains(where: { $0.name == name }) {
-            model.edit(index) { $0.resources.append(BlockResource(name: name)) }
+        if let editingWebsite {
+            if let i = model.sets[index].resources.firstIndex(where: { $0.id == editingWebsite }),
+               model.sets[index].resources[i].related != includeRelated
+            {
+                model.edit(index) { $0.resources[i] = BlockResource(
+                    name: name,
+                    related: includeRelated
+                ) }
+            }
+        } else if !model.sets[index].resources.contains(where: { $0.name == name }) {
+            model.edit(index) { $0.resources.append(BlockResource(
+                name: name,
+                related: includeRelated
+            )) }
         }
         resourceKind = nil
     }

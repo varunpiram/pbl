@@ -1,0 +1,10 @@
+domains.txt is a separate data catalog adapted by pbl from AdGuard's
+HostlistsRegistry services.json, distributed under GPL-3.0 (see LICENSE).
+https://github.com/AdguardTeam/HostlistsRegistry/tree/main/services
+https://adguardteam.github.io/HostlistsRegistry/assets/services.json
+
+On 2026-12-28 pbl extracted plain domain suffixes, removed duplicates,
+icons, unsupported rules and other metadata, and sorted each group.
+The editable data is domains.txt. To update, download and review the export,
+run python3 scripts/update-services.py /path/to/services.json and review
+the resulting diff. No network fetch is performed at build or run time.

@@ -4,8 +4,10 @@
 #include "macos_website.hpp"
 #include "storage.hpp"
 #include "process.hpp"
+#include "services.hpp"
 #include <algorithm>
 #include <sstream>
+#include <iostream>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -38,6 +40,9 @@ ResourceDefinition validateResource(ResourceDefinition definition) {
                                            c == '-' || c == '.';
                                 }),
                 "Use an ASCII hostname, not a URL or wildcard");
+        if (definition.related())
+            require(!services().domains(hostname).empty(),
+                    "Related domains need a full website hostname, such as example.com");
     }
     return definition;
 }
@@ -101,6 +106,23 @@ void MacOSEnvironment::synchronizeJobs(const Schedule& schedule, Timestamp now) 
                             "<key>KeepAlive</key><true/><key>StandardErrorPath</key><string>" +
                                 xml((state_ / "schedule.log").string()) + "</string>"));
     synchronizeWebsiteJobs(schedule, now);
+    // Observe before a block starts, only for sites still referenced by a set.
+    bool observe = false;
+    for (const auto& [id, set] : schedule.sets)
+        for (const auto& rid : set.resources)
+            observe |= schedule.resources.at(rid).related();
+    const auto observer = prefix + "observe";
+    try {
+        synchronizeJob(
+            directory, observer,
+            observe ? jobPlist(observer, executable_, {"observe"},
+                               "<key>KeepAlive</key><true/><key>StandardErrorPath</key><string>" +
+                                   xml((state_ / "network.log").string()) + "</string>")
+                    : "");
+    } catch (const std::exception& error) {
+        // A missing optional observer must not stop app or website enforcement.
+        std::cerr << error.what() << '\n';
+    }
     // Retire the per-deadline calendar jobs left by older installations.
     for (const auto& entry : fs::directory_iterator(directory)) {
         auto label = entry.path().stem().string();

@@ -75,7 +75,7 @@ static std::string registerResource(Schedule& schedule, ResourceDefinition defin
     definition = validateResource(std::move(definition));
     for (auto& [id, r] : schedule.resources)
         if (r.type == definition.type && r.target == definition.target &&
-            r.user == definition.user) {
+            r.user == definition.user && r.related() == definition.related()) {
             if (r.type == "app") {
                 appRequirement(r.target, r.requirement);
                 if (r.requirement.empty())

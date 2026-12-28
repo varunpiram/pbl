@@ -1,5 +1,6 @@
 #include "macos_website.hpp"
 #include "dns.hpp"
+#include "services.hpp"
 #include "hosts.hpp"
 #include "storage.hpp"
 #include "process.hpp"
@@ -100,11 +101,10 @@ static AddressCache loadAddresses(const fs::path& file, const fs::path& legacy, 
 }
 
 void MacOSWebsite::block() {
-    updateHosts(definition_.id, websiteHosts(definition_.target));
+    updateHosts(definition_.id, blockedHosts(definition_));
     ensurePFEnabled();
     const auto file = state_ / (definition_.id + ".dns");
     const auto rulesFile = state_ / (definition_.id + ".pf");
-    const auto anchor = "productivity-blocker/" + definition_.id;
     auto now = currentTime();
     auto previous = loadAddresses(file, rulesFile, now);
     auto addresses = refreshAddresses(
@@ -113,6 +113,29 @@ void MacOSWebsite::block() {
             return resolveAddresses(definition_.target, now);
         },
         now);
+    install(previous, addresses);
+}
+
+void MacOSWebsite::includeRecent(const AddressCache& recent) {
+    if (!definition_.related() || recent.empty())
+        return;
+    auto now = currentTime();
+    auto previous =
+        loadAddresses(state_ / (definition_.id + ".dns"), state_ / (definition_.id + ".pf"), now);
+    auto addresses = previous;
+    for (const auto& [address, expiry] : recent)
+        if (expiry > now && isIPAddress(address))
+            addresses[address] = std::max(addresses[address], expiry);
+    if (addresses == previous)
+        return;
+    ensurePFEnabled();
+    install(previous, addresses);
+}
+
+void MacOSWebsite::install(const AddressCache& previous, const AddressCache& addresses) {
+    const auto file = state_ / (definition_.id + ".dns");
+    const auto rulesFile = state_ / (definition_.id + ".pf");
+    const auto anchor = "productivity-blocker/" + definition_.id;
     const std::string filter = "table <blocked> persist\n"
                                "block return out quick to <blocked>\n"
                                "block drop in quick from <blocked>\n";

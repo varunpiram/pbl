@@ -3,6 +3,7 @@
 #include "macos_environment.hpp"
 #include "storage.hpp"
 #include "network_watch.hpp"
+#include "observations.hpp"
 #include <iostream>
 #include <mach-o/dyld.h>
 #include <sys/stat.h>
@@ -14,8 +15,9 @@ int main(int argc, char** argv) {
         bool refresh = argc == 2 && command == "refresh";
         bool watch = argc == 2 && command == "watch";
         bool schedule = argc == 2 && command == "schedule";
-        blocker::require(renew || refresh || watch || schedule,
-                         "Expected schedule, renew, refresh or watch");
+        bool observe = argc == 2 && command == "observe";
+        blocker::require(renew || refresh || watch || schedule || observe,
+                         "Expected schedule, renew, refresh, observe or watch");
         umask(0077);
         std::uint32_t length = 0;
         _NSGetExecutablePath(nullptr, &length);
@@ -25,7 +27,9 @@ int main(int argc, char** argv) {
         const blocker::fs::path state = PBL_STATE;
         blocker::MacOSEnvironment environment(state, executable.c_str());
         blocker::Executor executor(state, environment);
-        if (watch)
+        if (observe)
+            blocker::observeServices();
+        else if (watch)
             blocker::watchNetwork();
         else if (refresh)
             executor.refreshWebsites();

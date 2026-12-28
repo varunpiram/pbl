@@ -66,6 +66,22 @@ int main() {
             site.block();
             require(changes.size() == 1 && changes[0].at(6) == "replace", "Refresh only the table");
         }
+        changes.clear();
+        AddressCache learned{{"192.0.2.88", currentTime() + 300},
+                             {"192.0.2.77", currentTime() - 1}};
+        site.includeRecent(learned);
+        require(changes.empty(), "Ordinary website ignores learned addresses");
+        MacOSWebsite grouped({"test", "website", address, 501, "related"}, dir);
+        grouped.includeRecent(learned);
+        require(changes.size() == 3 && changes[0].size() == 9 &&
+                    changes[1].back() == "192.0.2.88" && changes[2].back() == "192.0.2.88",
+                "Merge only fresh addresses, evict their states");
+        changes.clear();
+        grouped.includeRecent(learned);
+        require(changes.empty(), "Do not keep evicting established states");
+        grouped.block();
+        require(changes.size() == 1 && changes[0].size() == 9,
+                "Refresh preserves learned addresses");
         site.unblock();
         site.unblock();
         require(!hostsBlocked && live.empty() && fs::is_empty(dir), "Restore on repeated unblock");

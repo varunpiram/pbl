@@ -27,13 +27,33 @@ Blocking continues while the app is closed and across restarts. Weekly windows f
 Mac's local time zone automatically. A block already in progress keeps its original deadline.
 Overlapping windows stay blocked until the last one ends. Quick blocks use elapsed time.
 
-A website entry covers the hostname and its www alias. The firewall blocks traffic in both
-directions for resolved addresses. A chat or call on another server can stay connected.
-Add known gateway or media hostnames to the same set if needed. Sites sharing a blocked
-IP address can be affected too.
+### Related domains
 
-If a macOS update resets the
-default firewall configuration, pbl restores its missing PF anchor on the next website block
+By default, a website entry covers the entered hostname and its www alias. To include
+related domains, open **Sets**, click the sliders next to an unlocked website, and enable
+**Include related domains and subdomains**. The same switch is available when adding a
+website. Existing entries keep their current scope.
+
+pbl looks up the service in a [bundled catalog](assets/services/domains.txt) adapted from
+[AdGuard HostlistsRegistry](https://github.com/AdguardTeam/HostlistsRegistry/tree/main/services).
+For example, Discord includes discord.gg and discord.media. An unknown or ambiguous name
+covers only its own domain and observed subdomains. Catalog domains and their www aliases
+go into the hosts file during a block. pbl does not query every domain in a service.
+
+While any set uses this option, a separate background worker checks this Mac's unencrypted
+UDP DNS traffic on the primary network interfaces, even outside block hours. This includes
+lookups by other users on the Mac. It pairs matching questions and replies for up to 10
+seconds, then remembers up to 128 matching addresses per entry in memory for an hour.
+During a block, the regular local firewall cache also holds the addresses until expiration
+or unblock. pbl sends no observation data to an external service. Turn off the option
+on all entries to stop the observer.
+
+Enable the option before opening a site. Existing connections can survive if their addresses
+were never observed, for example with encrypted DNS, an already cached result, an IP supplied
+directly by a server, or unavailable packet capture. The normal website block continues in
+those cases. Other services sharing a blocked IP can be affected.
+
+If a macOS update resets the default firewall configuration, pbl restores its missing PF anchor on the next website block
 or refresh. If you use custom PF rules, configure the `anchor "productivity-blocker/*"` entry
 yourself.
 
